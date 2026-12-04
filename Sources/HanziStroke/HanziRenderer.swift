@@ -25,12 +25,23 @@ enum HanziRenderer {
         ctx.scaleBy(x: side / HanziCharacter.gridSize, y: side / HanziCharacter.gridSize)
 
         if let gridColor {
-            drawGrid(in: ctx, pointsPerUnit: side / HanziCharacter.gridSize, color: gridColor)
+            let pointsPerUnit = side / HanziCharacter.gridSize
+            if character.usesHandwritingLines {
+                drawHandwritingLines(in: ctx, pointsPerUnit: pointsPerUnit, color: gridColor)
+            } else {
+                drawGrid(in: ctx, pointsPerUnit: pointsPerUnit, color: gridColor)
+            }
+        }
+
+        if let silhouette = character.silhouette {
+            ctx.fill(silhouette, with: .color(ghostColor))
         }
 
         for index in 0..<character.strokeCount {
             let outline = character.outlines[index]
-            ctx.fill(outline, with: .color(ghostColor))
+            if character.silhouette == nil {
+                ctx.fill(outline, with: .color(ghostColor))
+            }
 
             let p = progress(index)
             if p >= 1 {
@@ -45,6 +56,10 @@ enum HanziRenderer {
                 let parts = character.parts[index]
                 let width = parts.count > 1 ? splitRevealWidth : revealWidth
                 for part in parts {
+                    if let line = part.line {
+                        ctx.stroke(line.path.trimmedPath(from: 0, to: p), with: .color(color(index)), style: line.style)
+                        continue
+                    }
                     var clipped = ctx
                     clipped.clip(to: part.outline)
                     var median = Path()
@@ -55,6 +70,19 @@ enum HanziRenderer {
                 }
             }
         }
+    }
+
+    /// Lines for Roman letters: solid top line and baseline, dashed midline.
+    private static func drawHandwritingLines(in ctx: GraphicsContext, pointsPerUnit: CGFloat, color: Color) {
+        let hairline = 1 / pointsPerUnit
+        func line(_ y: CGFloat) -> Path {
+            Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: HanziCharacter.gridSize, y: y)) }
+        }
+        for y in [LatinLetters.topLine, LatinLetters.baseline] {
+            ctx.stroke(line(y), with: .color(color), lineWidth: hairline * 1.5)
+        }
+        ctx.stroke(line(LatinLetters.midline), with: .color(color),
+                   style: StrokeStyle(lineWidth: hairline, dash: [6 * hairline, 6 * hairline]))
     }
 
     /// 米字格 practice grid: border, centre cross and diagonals.

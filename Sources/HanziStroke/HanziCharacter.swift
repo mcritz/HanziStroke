@@ -16,9 +16,24 @@ public struct HanziCharacter: Sendable {
     /// itself (as in の) has several, drawn at the same time so the crossing isn't revealed early.
     let parts: [[StrokePart]]
 
+    /// The whole character's shape when it's made of lines, so a translucent ghost
+    /// doesn't darken where strokes meet. `nil` for brush-shaped characters.
+    let silhouette: Path?
+    /// Whether the grid is handwriting lines instead of the 米字格 practice grid.
+    var usesHandwritingLines = false
+
     struct StrokePart: Sendable {
         let outline: Path
         let median: [CGPoint]
+        /// Set when the stroke is an even line to draw directly, not an outline to reveal.
+        var line: Line?
+    }
+
+    struct Line: Sendable {
+        let path: Path
+        let width: CGFloat
+
+        var style: StrokeStyle { StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round) }
     }
 
     public var strokeCount: Int { outlines.count }
@@ -41,6 +56,19 @@ public struct HanziCharacter: Sendable {
                   radicalStrokes: radicalStrokes)
     }
 
+    /// Builds a character from even, round-ended lines, such as print handwriting.
+    /// Each path is one stroke's centre line, in writing order and direction, in the
+    /// 1024×1024 box with the origin at the top left.
+    public init(character: String, lines: [Path], lineWidth: CGFloat) {
+        self.init(character: character,
+                  parts: lines.map { path in
+                      let line = Line(path: path, width: lineWidth)
+                      return [StrokePart(outline: path.strokedPath(line.style),
+                                         median: path.flattenedPoints, line: line)]
+                  },
+                  radicalStrokes: [])
+    }
+
     /// `parts` holds one non-empty array per stroke.
     private init(character: String, parts: [[StrokePart]], radicalStrokes: Set<Int>) {
         self.character = character
@@ -50,6 +78,8 @@ public struct HanziCharacter: Sendable {
         }
         self.medians = parts.map { $0[0].median }
         self.radicalStrokes = radicalStrokes
+        let isLines = !parts.isEmpty && parts.allSatisfy { $0.allSatisfy { $0.line != nil } }
+        self.silhouette = isLines ? outlines.dropFirst().reduce(outlines[0]) { $0.union($1) } : nil
     }
 
     /// Decodes a hanzi-writer-data JSON file (`{ strokes, medians, radStrokes }`).
@@ -91,9 +121,11 @@ public struct HanziCharacter: Sendable {
     public func reordered(_ order: [Int]) -> HanziCharacter {
         precondition(order.sorted() == Array(0..<strokeCount), "order must be a permutation of all strokes")
         let newRadicals = Set(order.enumerated().compactMap { radicalStrokes.contains($0.element) ? $0.offset : nil })
-        return HanziCharacter(character: character,
-                              parts: order.map { parts[$0] },
-                              radicalStrokes: newRadicals)
+        var result = HanziCharacter(character: character,
+                                    parts: order.map { parts[$0] },
+                                    radicalStrokes: newRadicals)
+        result.usesHandwritingLines = usesHandwritingLines
+        return result
     }
 
     /// Picks the last CJK ideograph out of user input, dropping variation selectors and
