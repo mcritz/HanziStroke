@@ -70,7 +70,7 @@ public struct StrokeOrderView: View {
                                    color: color(for:))
             }
         }
-        .aspectRatio(1, contentMode: .fit)
+        .aspectRatio(character.width / HanziCharacter.gridSize, contentMode: .fit)
         .contentShape(Rectangle())
         .onTapGesture(perform: replay)
         .onChange(of: character.character) { replay() }

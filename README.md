@@ -24,14 +24,16 @@ StrokeOrderView(character: c2, startDelay: c.animationDuration())  // play after
 StrokeStepsView(character: c, panelSize: 56)            // one panel per stroke, start dot on the new stroke
 ```
 
-## Roman letters
+## Roman letters and digits
 
 ```swift
 if let a = HanziCharacter.latinLetter("a") { StrokeOrderView(character: a) }
+if let one = HanziCharacter.digit("1") { StrokeOrderView(character: one) }
 ```
 
-All 52 letters, upper and lower case, ship with the package in upright print with separate strokes, as
+All 52 letters and the digits 0–9 ship with the package in upright print with separate strokes, as
 for early writers. The grid becomes handwriting lines (top, dashed middle, baseline). Schools teach different letterforms, so check the order against the one you follow.
+Digits are narrower than a square, so put them side by side with no spacing to show a longer number.
 For your own line-drawn characters, use `HanziCharacter(character:lines:lineWidth:)`.
 
 ## Loading, errors and privacy
@@ -84,7 +86,7 @@ Check the MOE site (stroke-order.learningweb.moe.edu.tw) for the reference order
 
 ## License
 
-Code and Roman letters: MIT (see `LICENSE`). Character data: Arphic Public License (see `ARPHICPL.TXT`, also shipped in the npm package);
+Code, Roman letters and digits: MIT (see `LICENSE`). Character data: Arphic Public License (see `ARPHICPL.TXT`, also shipped in the npm package);
 ship that license with the data if you bundle it.
 
 
