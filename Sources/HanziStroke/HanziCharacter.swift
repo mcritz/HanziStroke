@@ -12,6 +12,14 @@ public struct HanziCharacter: Sendable {
     public let medians: [[CGPoint]]
     /// Indices of strokes that belong to the radical (may be empty).
     public let radicalStrokes: Set<Int>
+    /// The pieces each stroke is revealed in. Most strokes have one; a stroke that crosses
+    /// itself (as in の) has several, drawn at the same time so the crossing isn't revealed early.
+    let parts: [[StrokePart]]
+
+    struct StrokePart: Sendable {
+        let outline: Path
+        let median: [CGPoint]
+    }
 
     public var strokeCount: Int { outlines.count }
 
@@ -28,13 +36,26 @@ public struct HanziCharacter: Sendable {
     /// use ``init(character:jsonData:)`` for untrusted data.
     public init(character: String, outlines: [Path], medians: [[CGPoint]], radicalStrokes: Set<Int>) {
         precondition(outlines.count == medians.count, "Every stroke needs an outline and a median")
+        self.init(character: character,
+                  parts: zip(outlines, medians).map { [StrokePart(outline: $0, median: $1)] },
+                  radicalStrokes: radicalStrokes)
+    }
+
+    /// `parts` holds one non-empty array per stroke.
+    private init(character: String, parts: [[StrokePart]], radicalStrokes: Set<Int>) {
         self.character = character
-        self.outlines = outlines
-        self.medians = medians
+        self.parts = parts
+        self.outlines = parts.map { stroke in
+            stroke.dropFirst().reduce(stroke[0].outline) { $0.union($1.outline) }
+        }
+        self.medians = parts.map { $0[0].median }
         self.radicalStrokes = radicalStrokes
     }
 
     /// Decodes a hanzi-writer-data JSON file (`{ strokes, medians, radStrokes }`).
+    ///
+    /// An optional `strokeNumbers` array gives the stroke each entry belongs to, for data that
+    /// splits self-crossing strokes into pieces: `[1, 2, 3, 3]` is three strokes, the last in two pieces.
     /// Throws instead of trapping on malformed or truncated data.
     public init(character: String, jsonData: Data) throws {
         let raw = try JSONDecoder().decode(Raw.self, from: jsonData)
@@ -50,11 +71,18 @@ public struct HanziCharacter: Sendable {
         if let bad = medians.firstIndex(where: { $0.count < 2 }) {
             throw DataError.degenerateMedian(stroke: bad)
         }
+        let numbers = raw.strokeNumbers ?? Array(outlines.indices)
+        guard numbers.count == outlines.count else {
+            throw DataError.strokeCountMismatch(outlines: outlines.count, medians: numbers.count)
+        }
+        let parts = Dictionary(grouping: outlines.indices, by: { numbers[$0] })
+            .sorted { $0.key < $1.key }
+            .map { $0.value.map { StrokePart(outline: outlines[$0], median: medians[$0]) } }
         let radicals = Set(raw.radStrokes ?? [])
-        if let bad = radicals.first(where: { $0 < 0 || $0 >= outlines.count }) {
+        if let bad = radicals.first(where: { $0 < 0 || $0 >= parts.count }) {
             throw DataError.radicalOutOfRange(bad)
         }
-        self.init(character: character, outlines: outlines, medians: medians, radicalStrokes: radicals)
+        self.init(character: character, parts: parts, radicalStrokes: radicals)
     }
 
     /// Returns a copy with strokes rearranged, e.g. to match Taiwan (MOE) order where it
@@ -64,8 +92,7 @@ public struct HanziCharacter: Sendable {
         precondition(order.sorted() == Array(0..<strokeCount), "order must be a permutation of all strokes")
         let newRadicals = Set(order.enumerated().compactMap { radicalStrokes.contains($0.element) ? $0.offset : nil })
         return HanziCharacter(character: character,
-                              outlines: order.map { outlines[$0] },
-                              medians: order.map { medians[$0] },
+                              parts: order.map { parts[$0] },
                               radicalStrokes: newRadicals)
     }
 
@@ -80,13 +107,6 @@ public struct HanziCharacter: Sendable {
         (0xFE00...0xFE0F).contains(s.value) || (0xE0100...0xE01EF).contains(s.value)
     }
 
-    /// The median as a path, for trimming during animation.
-    func medianPath(_ index: Int) -> Path {
-        var path = Path()
-        path.addLines(medians[index])
-        return path
-    }
-
     /// Length of a stroke's median, used to pace the animation.
     func medianLength(_ index: Int) -> CGFloat {
         zip(medians[index], medians[index].dropFirst()).reduce(0) { total, pair in
@@ -98,6 +118,7 @@ public struct HanziCharacter: Sendable {
         let strokes: [String]
         let medians: [[[Double]]]
         let radStrokes: [Int]?
+        let strokeNumbers: [Int]?
     }
 }
 

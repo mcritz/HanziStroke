@@ -4,6 +4,9 @@ import SwiftUI
 enum HanziRenderer {
     /// Wide enough to cover any stroke's outline when drawn along its median.
     static let revealWidth: CGFloat = 180
+    /// Narrower, for strokes in several parts, so the line doesn't reach across to a
+    /// neighbouring section of the same stroke. Matches AnimCJK, the source of that data.
+    static let splitRevealWidth: CGFloat = 128
     /// Extra outline drawn around an emphasized stroke, in grid units.
     static let emphasisWidth: CGFloat = 36
 
@@ -39,11 +42,17 @@ enum HanziRenderer {
                 }
             } else if p > 0 {
                 // Reveal the outline by drawing a thick line along the median, clipped to the outline.
-                var clipped = ctx
-                clipped.clip(to: outline)
-                clipped.stroke(character.medianPath(index).trimmedPath(from: 0, to: p),
-                               with: .color(color(index)),
-                               style: StrokeStyle(lineWidth: revealWidth, lineCap: .round, lineJoin: .round))
+                let parts = character.parts[index]
+                let width = parts.count > 1 ? splitRevealWidth : revealWidth
+                for part in parts {
+                    var clipped = ctx
+                    clipped.clip(to: part.outline)
+                    var median = Path()
+                    median.addLines(part.median)
+                    clipped.stroke(median.trimmedPath(from: 0, to: p),
+                                   with: .color(color(index)),
+                                   style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+                }
             }
         }
     }
