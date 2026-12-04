@@ -19,6 +19,9 @@ public struct HanziCharacter: Sendable {
     /// The whole character's shape when it's made of lines, so a translucent ghost
     /// doesn't darken where strokes meet. `nil` for brush-shaped characters.
     let silhouette: Path?
+    /// Width of the box the character is drawn in; ``gridSize`` unless it's a narrower
+    /// character, such as a digit, meant to sit close to its neighbours.
+    public internal(set) var width = HanziCharacter.gridSize
     /// Whether the grid is handwriting lines instead of the 米字格 practice grid.
     var usesHandwritingLines = false
 
@@ -125,6 +128,7 @@ public struct HanziCharacter: Sendable {
                                     parts: order.map { parts[$0] },
                                     radicalStrokes: newRadicals)
         result.usesHandwritingLines = usesHandwritingLines
+        result.width = width
         return result
     }
 

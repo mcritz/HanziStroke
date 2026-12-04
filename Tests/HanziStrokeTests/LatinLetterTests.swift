@@ -21,6 +21,26 @@ final class LatinLetterTests: XCTestCase {
         for c: Character in ["1", "é", "書", " "] { XCTAssertNil(HanziCharacter.latinLetter(c)) }
     }
 
+    func testEveryDigitHasItsStrokes() throws {
+        for (digit, count) in zip("0123456789", [1, 1, 1, 1, 2, 2, 1, 1, 1, 1]) {
+            let c = try XCTUnwrap(HanziCharacter.digit(digit), "\(digit)")
+            XCTAssertEqual(c.strokeCount, count, "\(digit)")
+            XCTAssertLessThan(c.width, HanziCharacter.gridSize)
+            let box = CGRect(x: 0, y: 0, width: c.width, height: HanziCharacter.gridSize)
+            XCTAssertTrue(c.outlines.allSatisfy { box.contains($0.boundingRect) }, "\(digit) leaves the box")
+            XCTAssertEqual(c.reordered(Array(0..<count)).width, c.width)
+        }
+        XCTAssertNil(HanziCharacter.digit("a"))
+        XCTAssertNil(HanziCharacter.digit("一"))
+    }
+
+    func testLayoutCentresNarrowCharacters() throws {
+        let one = try XCTUnwrap(HanziCharacter.digit("1"))
+        let (origin, scale) = HanziRenderer.layout(one, in: CGSize(width: 1024, height: 1024))
+        XCTAssertEqual(scale, 1)
+        XCTAssertEqual(origin.x, (1024 - one.width) / 2)
+    }
+
     func testLinesKeepDirectionAndSurviveReordering() throws {
         let a = try XCTUnwrap(HanziCharacter.latinLetter("A"))
         XCTAssertEqual(a.medians[0].first, CGPoint(x: 512, y: 150))

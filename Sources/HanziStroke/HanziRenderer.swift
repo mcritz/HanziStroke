@@ -10,6 +10,13 @@ enum HanziRenderer {
     /// Extra outline drawn around an emphasized stroke, in grid units.
     static let emphasisWidth: CGFloat = 36
 
+    /// Where the character's box goes in a canvas: centred and as large as fits.
+    static func layout(_ character: HanziCharacter, in size: CGSize) -> (origin: CGPoint, scale: CGFloat) {
+        let scale = min(size.width / character.width, size.height / HanziCharacter.gridSize)
+        return (CGPoint(x: (size.width - character.width * scale) / 2,
+                        y: (size.height - HanziCharacter.gridSize * scale) / 2), scale)
+    }
+
     static func draw(_ character: HanziCharacter,
                      in context: GraphicsContext,
                      size: CGSize,
@@ -19,17 +26,19 @@ enum HanziRenderer {
                      color: (Int) -> Color,
                      emphasized: Int? = nil) {
         var ctx = context
-        let side = min(size.width, size.height)
-        guard side > 0 else { return }
-        ctx.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
-        ctx.scaleBy(x: side / HanziCharacter.gridSize, y: side / HanziCharacter.gridSize)
+        let (origin, scale) = layout(character, in: size)
+        guard scale > 0 else { return }
+        ctx.translateBy(x: origin.x, y: origin.y)
+        ctx.scaleBy(x: scale, y: scale)
 
         if let gridColor {
-            let pointsPerUnit = side / HanziCharacter.gridSize
             if character.usesHandwritingLines {
-                drawHandwritingLines(in: ctx, pointsPerUnit: pointsPerUnit, color: gridColor)
+                // Span the whole canvas, so lines join up between neighbouring characters.
+                let left = -origin.x / scale
+                drawHandwritingLines(in: ctx, from: left, to: left + size.width / scale,
+                                     pointsPerUnit: scale, color: gridColor)
             } else {
-                drawGrid(in: ctx, pointsPerUnit: pointsPerUnit, color: gridColor)
+                drawGrid(in: ctx, pointsPerUnit: scale, color: gridColor)
             }
         }
 
@@ -72,11 +81,12 @@ enum HanziRenderer {
         }
     }
 
-    /// Lines for Roman letters: solid top line and baseline, dashed midline.
-    private static func drawHandwritingLines(in ctx: GraphicsContext, pointsPerUnit: CGFloat, color: Color) {
+    /// Lines for Roman letters and digits: solid top line and baseline, dashed midline.
+    private static func drawHandwritingLines(in ctx: GraphicsContext, from left: CGFloat, to right: CGFloat,
+                                             pointsPerUnit: CGFloat, color: Color) {
         let hairline = 1 / pointsPerUnit
         func line(_ y: CGFloat) -> Path {
-            Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: HanziCharacter.gridSize, y: y)) }
+            Path { $0.move(to: CGPoint(x: left, y: y)); $0.addLine(to: CGPoint(x: right, y: y)) }
         }
         for y in [LatinLetters.topLine, LatinLetters.baseline] {
             ctx.stroke(line(y), with: .color(color), lineWidth: hairline * 1.5)

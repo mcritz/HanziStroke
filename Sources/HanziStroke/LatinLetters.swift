@@ -7,7 +7,14 @@ extension HanziCharacter {
     /// different letterforms and stroke orders, so check these against the one you follow.
     /// The shapes were drawn for this package and share its MIT license.
     public static func latinLetter(_ letter: Character) -> HanziCharacter? {
-        LatinLetters.all[String(letter)]
+        LatinLetters.all.letters[String(letter)]
+    }
+
+    /// Stroke order for a digit 0–9 in the same style as ``latinLetter(_:)``, or `nil` for
+    /// anything else. Digits are narrower than a square (see ``width``), so views placed side
+    /// by side with no spacing read as one number.
+    public static func digit(_ digit: Character) -> HanziCharacter? {
+        LatinLetters.all.digits[String(digit)]
     }
 }
 
@@ -20,27 +27,36 @@ enum LatinLetters {
     private struct File: Decodable {
         let lineWidth: Double
         let letters: [String: [String]]
+        let digitWidth: Double
+        let digits: [String: [String]]
     }
 
-    static let all: [String: HanziCharacter] = {
+    static let all: (letters: [String: HanziCharacter], digits: [String: HanziCharacter]) = {
         guard let url = Bundle.module.url(forResource: "LatinLetters", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let file = try? JSONDecoder().decode(File.self, from: data) else {
             assertionFailure("LatinLetters.json is missing or malformed")
-            return [:]
+            return ([:], [:])
         }
+        return (characters(file.letters, lineWidth: file.lineWidth, width: HanziCharacter.gridSize),
+                characters(file.digits, lineWidth: file.lineWidth, width: file.digitWidth))
+    }()
+
+    private static func characters(_ source: [String: [String]], lineWidth: Double,
+                                   width: CGFloat) -> [String: HanziCharacter] {
         var result: [String: HanziCharacter] = [:]
-        for (letter, strokes) in file.letters {
+        for (letter, strokes) in source {
             guard let lines = try? strokes.map({ try SVGPathParser.parse($0) { CGPoint(x: $0, y: $1) } }) else {
                 assertionFailure("Bad path data for \(letter)")
                 continue
             }
-            var character = HanziCharacter(character: letter, lines: lines, lineWidth: file.lineWidth)
+            var character = HanziCharacter(character: letter, lines: lines, lineWidth: lineWidth)
+            character.width = width
             character.usesHandwritingLines = true
             result[letter] = character
         }
         return result
-    }()
+    }
 }
 
 extension Path {

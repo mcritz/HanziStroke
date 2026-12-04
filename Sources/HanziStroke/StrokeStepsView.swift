@@ -48,9 +48,7 @@ public struct StrokeStepsView: View {
 
             // Start-of-stroke marker.
             if let start = character.medians[step].first {
-                let scale = min(size.width, size.height) / HanziCharacter.gridSize
-                let offset = CGPoint(x: (size.width - min(size.width, size.height)) / 2,
-                                     y: (size.height - min(size.width, size.height)) / 2)
+                let (offset, scale) = HanziRenderer.layout(character, in: size)
                 let center = CGPoint(x: offset.x + start.x * scale, y: offset.y + start.y * scale)
                 let r = max(2.5, 30 * scale)
                 ctx.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)),
