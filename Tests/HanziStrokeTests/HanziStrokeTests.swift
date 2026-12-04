@@ -82,6 +82,25 @@ final class HanziStrokeTests: XCTestCase {
         }
     }
 
+    // MARK: Strokes split into parts
+
+    func testStrokeNumbersGroupParts() throws {
+        let json = #"{"strokes": ["M 0 0 L 9 0 L 9 9 Z", "M 20 0 L 29 0 L 29 9 Z", "M 40 0 L 49 0 L 49 9 Z"], "medians": [[[0, 0], [1, 1]], [[2, 2], [3, 3]], [[4, 4], [5, 5]]], "strokeNumbers": [1, 2, 2]}"#
+        let c = try HanziCharacter(character: "x", jsonData: Data(json.utf8))
+        XCTAssertEqual(c.strokeCount, 2)
+        XCTAssertEqual(c.parts.map(\.count), [1, 2])
+        XCTAssertEqual(c.medians[1].first, CGPoint(x: 2, y: 898))
+        XCTAssertEqual(c.outlines[1].boundingRect.minX, 20, accuracy: 0.01)
+        XCTAssertEqual(c.outlines[1].boundingRect.maxX, 49, accuracy: 0.01)
+        XCTAssertEqual(c.strokeSchedule(speed: 1, delayBetweenStrokes: 0).count, 2)
+        XCTAssertEqual(c.reordered([1, 0]).parts.map(\.count), [2, 1])
+    }
+
+    func testWrongNumberOfStrokeNumbersThrows() {
+        let json = #"{"strokes": ["M 0 0 L 1 1 Z"], "medians": [[[0, 0], [1, 1]]], "strokeNumbers": [1, 1]}"#
+        XCTAssertThrowsError(try HanziCharacter(character: "x", jsonData: Data(json.utf8)))
+    }
+
     // MARK: Input normalization
 
     func testNormalizeKeepsLastIdeograph() {

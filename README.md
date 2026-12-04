@@ -53,6 +53,10 @@ Each stroke has a filled outline and a median (the brush path). Animation clips 
 strokes a 180-unit-wide line along the median, trimmed to the current progress — the same technique
 Hanzi Writer uses. Pacing follows Hanzi Writer: `(medianLength + 600) / 3000` s per stroke at speed 1.
 
+Some data sets, such as [AnimCJK](https://github.com/mcritz/animCJK)'s kana, split a stroke that crosses
+itself into pieces. An optional `strokeNumbers` array in the JSON (`[1, 2, 3, 3]` for あ) says which stroke
+each piece belongs to; the pieces are drawn together and count as one stroke.
+
 Data is y-up with the top at y = 900; `HanziCharacter` flips it to SwiftUI's top-left origin in a
 1024 × 1024 box.
 
